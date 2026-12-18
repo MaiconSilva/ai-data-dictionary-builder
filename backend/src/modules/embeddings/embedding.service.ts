@@ -143,6 +143,23 @@ export async function beginEmbeddingGeneration(
   }
 }
 
+export async function runEmbeddingGeneration(databaseId: number): Promise<void> {
+  const config = loadEmbeddingConfig();
+  const plan = await loadPlan(databaseId, config);
+  if (plan === null) {
+    console.error("Embedding generation stopped. Database not found");
+    return;
+  }
+  if (plan.tables.every((table) => table.current)) {
+    logIdle(plan, unchangedSummary(plan));
+    return;
+  }
+
+  const summary = await executeEmbeddingPlan(plan);
+  console.log("Embedding generation completed.");
+  logSummary(summary);
+}
+
 async function loadPlan(
   databaseId: number,
   config: EmbeddingConfig,

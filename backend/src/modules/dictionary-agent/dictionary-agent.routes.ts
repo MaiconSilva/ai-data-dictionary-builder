@@ -6,6 +6,7 @@ import {
   releaseDatabaseGeneration,
   reserveDatabaseGeneration,
 } from "./dictionary-agent.service.js";
+import { beginDictionaryBuild } from "./dictionary-build.service.js";
 import { beginDictionaryGeneration } from "./dictionary-generation.service.js";
 import { beginDescriptionRefinement } from "./semantic-refinement.service.js";
 
@@ -141,6 +142,31 @@ export async function registerDictionaryAgentRoutes(
         status: "started",
         pendingTables: result.pendingTables,
         pendingColumns: result.pendingColumns,
+      });
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    "/databases/:id/build",
+    async (request, reply) => {
+      const databaseId = Number(request.params.id);
+      if (!Number.isInteger(databaseId) || databaseId <= 0) {
+        return reply.code(400).send({ error: "Invalid database id" });
+      }
+
+      const result = await beginDictionaryBuild(databaseId);
+      if (result.status === "not_found") {
+        return reply.code(404).send({ error: "Database not found" });
+      }
+      if (result.status === "already_running") {
+        return reply.code(409).send({
+          error: "Description generation is already running for this database",
+        });
+      }
+
+      return reply.code(202).send({
+        databaseId: result.databaseId,
+        status: "started",
       });
     },
   );

@@ -136,6 +136,13 @@ export function importDatabase(databaseId: number, signal?: AbortSignal) {
   });
 }
 
+export function buildDictionary(databaseId: number, signal?: AbortSignal) {
+  return request<{ databaseId: number; status: "started" }>(
+    `/databases/${databaseId}/build`,
+    { method: "POST", signal },
+  );
+}
+
 export function listTables(databaseId: number, signal?: AbortSignal) {
   return request<{ databaseId: number; tables: TableSummary[] }>(
     `/databases/${databaseId}/tables`,

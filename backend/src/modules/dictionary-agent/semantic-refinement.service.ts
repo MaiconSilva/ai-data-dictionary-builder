@@ -132,6 +132,34 @@ export async function beginDescriptionRefinement(
   }
 }
 
+export async function runDescriptionRefinement(databaseId: number): Promise<void> {
+  const pool = getDictPool();
+  if (!(await databaseExists(pool, databaseId))) {
+    console.error("Description refinement stopped. Database not found");
+    return;
+  }
+
+  await backfillColumnDescriptionSources(databaseId);
+  const snapshot = await loadTables(pool, databaseId);
+  if (snapshot === null) {
+    console.error("Description refinement stopped. Database not found");
+    return;
+  }
+
+  const tables = snapshot.filter((table) => blankToNull(table.description) !== null).length;
+  const columns = snapshot.reduce(
+    (count, table) => count + table.columns.filter(isRefinableColumn).length,
+    0,
+  );
+  if (tables === 0 && columns === 0) {
+    console.log("Description refinement completed.");
+    logSummary({ tables: emptyCounts(), columns: emptyCounts() });
+    return;
+  }
+
+  await runRefinement(databaseId, snapshot);
+}
+
 async function runRefinement(
   databaseId: number,
   tableSnapshot: SnapshotTable[],

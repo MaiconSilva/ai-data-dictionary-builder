@@ -73,3 +73,27 @@ CREATE TABLE `common_columns` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_common_columns_name` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- Conventional column rules. Patterns are JavaScript regular expressions and
+-- are matched case-insensitively. A column that matches more than one rule
+-- is left empty for the model, so each pattern is anchored to one name.
+INSERT INTO `common_columns` (`name`, `pattern`, `data_type_pattern`, `description`) VALUES
+  ('id', '^id$', NULL, 'Unique identifier of this record.'),
+  ('uuid', '^uuid$', NULL, 'Public unique identifier of this record.'),
+  ('related_id', '^.+_id$', NULL, 'Identifier of a related record.'),
+  ('created_at', '^created[_-]?at$', '^(?:date|datetime|timestamp)$', 'Date and time when this record was created.'),
+  ('updated_at', '^updated[_-]?at$', '^(?:date|datetime|timestamp)$', 'Date and time when this record was last changed.'),
+  ('deleted_at', '^deleted[_-]?at$', '^(?:date|datetime|timestamp)$', 'Date and time when this record was soft-deleted. Empty while the record is active.'),
+  ('created_by', '^created[_-]?by$', NULL, 'Who created this record.'),
+  ('updated_by', '^updated[_-]?by$', NULL, 'Who last changed this record.'),
+  ('deleted_by', '^deleted[_-]?by$', NULL, 'Who soft-deleted this record.'),
+  ('email', '^e-?mail(?:_address)?$', '^(?:char|varchar|tinytext|text|mediumtext|longtext)$', 'Email address.'),
+  ('phone', '^(?:phone|telephone|mobile)(?:_number)?$', '^(?:char|varchar|tinytext|text|mediumtext|longtext)$', 'Telephone number.'),
+  ('name', '^name$', NULL, 'Human-readable name of this record.'),
+  ('status', '^status$', NULL, 'Current state of this record.'),
+  ('active', '^(?:is[_-]?)?active$', '^(?:tinyint|bit|bool|boolean)$', 'Whether this record is active.'),
+  ('deleted_flag', '^is[_-]?deleted$', '^(?:tinyint|bit|bool|boolean)$', 'Whether this record is marked as deleted.'),
+  ('slug', '^slug$', '^(?:char|varchar|tinytext|text|mediumtext|longtext)$', 'URL-friendly unique label for this record.'),
+  ('description', '^description$', NULL, 'Free-text description of this record.'),
+  ('notes', '^(?:notes|comment|comments)$', NULL, 'Free-text notes about this record.'),
+  ('sort_order', '^(?:sort|display)[_-]?order$', NULL, 'Display order of this record among its peers.');

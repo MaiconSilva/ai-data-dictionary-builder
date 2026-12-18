@@ -14,6 +14,7 @@ import { DeleteDatabaseDialog } from "./components/DeleteDatabaseDialog.tsx";
 import { TableDetails } from "./components/TableDetails.tsx";
 import { TableSidebar } from "./components/TableSidebar.tsx";
 import {
+  buildDictionary,
   deleteDatabase,
   getTable,
   isAbortError,
@@ -66,6 +67,12 @@ function DictionaryPage() {
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
+  const [buildPending, setBuildPending] = useState(false);
+  const [buildStatus, setBuildStatus] = useState<{
+    databaseId: number;
+    tone: "ok" | "error";
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -157,6 +164,31 @@ function DictionaryPage() {
       });
     return () => controller.abort();
   }, [databaseId, databases, selectedDatabase, tableId, tableRequest]);
+
+  async function handleBuildDictionary() {
+    if (!selectedDatabase || buildPending || !selectedDatabase.imported) {
+      return;
+    }
+    const databaseId = selectedDatabase.id;
+    setBuildPending(true);
+    setBuildStatus(null);
+    try {
+      await buildDictionary(databaseId);
+      setBuildStatus({
+        databaseId,
+        tone: "ok",
+        text: "Build started. Descriptions, refinement, and embeddings run on the server.",
+      });
+    } catch (error) {
+      setBuildStatus({
+        databaseId,
+        tone: "error",
+        text: errorMessage(error),
+      });
+    } finally {
+      setBuildPending(false);
+    }
+  }
 
   function handleSaved(database: { id: number; name: string }) {
     setDatabases((current) => {
@@ -301,57 +333,94 @@ function DictionaryPage() {
         <h1 className="mb-5 text-lg font-semibold tracking-tight">
           Data Dictionary
         </h1>
-        <div className="mb-6">
-          <div className="flex items-end gap-2">
-            <div className="min-w-0 flex-1">
-              <DatabaseSelector
-                databases={databases ?? []}
-                selectedId={selectedDatabase?.id ?? null}
-                onSelect={(id) => navigate(`/databases/${id}`)}
-              />
-            </div>
+        <section className="mb-6 space-y-3">
+          <h2 className="text-xs font-medium tracking-wide text-stone-500 uppercase">
+            Database
+          </h2>
+          <button
+            type="button"
+            onClick={() => setForm({ mode: "create" })}
+            className="flex w-full items-center justify-center gap-2 rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-800 shadow-sm hover:border-teal-700 hover:text-teal-900"
+          >
+            <IconPlus className="h-4 w-4 shrink-0" />
+            Add database
+          </button>
+          <DatabaseSelector
+            databases={databases ?? []}
+            selectedId={selectedDatabase?.id ?? null}
+            onSelect={(id) => navigate(`/databases/${id}`)}
+          />
+          <div className="flex gap-2">
             <button
               type="button"
-              aria-expanded={chatOpen}
-              onClick={() => setChatOpen((open) => !open)}
-              className="rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-800 shadow-sm hover:border-teal-700 hover:text-teal-900"
+              disabled={!selectedDatabase}
+              onClick={() =>
+                selectedDatabase &&
+                setForm({ mode: "edit", id: selectedDatabase.id })
+              }
+              className="flex flex-1 items-center justify-center gap-2 rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-800 shadow-sm hover:border-teal-700 hover:text-teal-900 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-stone-300 disabled:hover:text-stone-800"
             >
-              Chat
+              <IconPencil className="h-4 w-4 shrink-0" />
+              Edit
+            </button>
+            <button
+              type="button"
+              disabled={!selectedDatabase}
+              onClick={() => {
+                if (!selectedDatabase) return;
+                setDeleteError(null);
+                setDeleteTarget(selectedDatabase);
+              }}
+              className="flex flex-1 items-center justify-center gap-2 rounded-md border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-800 shadow-sm hover:border-red-300 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-red-200 disabled:hover:bg-white"
+            >
+              <IconTrash className="h-4 w-4 shrink-0" />
+              Delete
             </button>
           </div>
-          <div className="mt-2 flex gap-3">
-            <button
-              type="button"
-              onClick={() => setForm({ mode: "create" })}
-              className="text-sm text-teal-800 hover:underline"
-            >
-              Add database
-            </button>
-            {selectedDatabase && (
-              <>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setForm({ mode: "edit", id: selectedDatabase.id })
-                  }
-                  className="text-sm text-teal-800 hover:underline"
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDeleteError(null);
-                    setDeleteTarget(selectedDatabase);
-                  }}
-                  className="text-sm text-red-800 hover:underline"
-                >
-                  Delete
-                </button>
-              </>
+          <button
+            type="button"
+            onClick={() => void handleBuildDictionary()}
+            disabled={
+              !selectedDatabase ||
+              buildPending ||
+              !selectedDatabase?.imported
+            }
+            title={
+              selectedDatabase?.imported
+                ? "Generate descriptions, refine them, then build embeddings"
+                : selectedDatabase
+                  ? "Import the schema before building the dictionary"
+                  : undefined
+            }
+            className="flex w-full items-center justify-center gap-2 rounded-md bg-teal-800 px-3 py-2 text-sm font-medium text-white hover:bg-teal-900 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <IconHammer className="h-4 w-4 shrink-0" />
+            {buildPending ? "Starting…" : "Build dictionary"}
+          </button>
+          {buildStatus &&
+            buildStatus.databaseId === selectedDatabase?.id && (
+              <p
+                className={
+                  buildStatus.tone === "ok"
+                    ? "text-sm text-teal-800"
+                    : "text-sm text-red-700"
+                }
+                role={buildStatus.tone === "ok" ? "status" : "alert"}
+              >
+                {buildStatus.text}
+              </p>
             )}
-          </div>
-        </div>
+          <button
+            type="button"
+            aria-expanded={chatOpen}
+            disabled={!selectedDatabase}
+            onClick={() => setChatOpen((open) => !open)}
+            className="flex w-full items-center justify-center gap-2 rounded-md border border-stone-300 bg-white px-3 py-2 text-sm font-medium text-stone-800 shadow-sm hover:border-teal-700 hover:text-teal-900 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-stone-300 disabled:hover:text-stone-800"
+          >
+            <IconChat className="h-4 w-4 shrink-0" />
+            Chat
+          </button>
+        </section>
         <TableSidebar
           databaseId={selectedDatabase?.id ?? null}
           tables={tables}
@@ -383,6 +452,98 @@ function DictionaryPage() {
     )}
     {overlays}
     </>
+  );
+}
+
+function iconClassName(className?: string) {
+  return ["shrink-0", className].filter(Boolean).join(" ");
+}
+
+function IconPlus({ className }: { className?: string }) {
+  return (
+    <svg
+      className={iconClassName(className)}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+function IconPencil({ className }: { className?: string }) {
+  return (
+    <svg
+      className={iconClassName(className)}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </svg>
+  );
+}
+
+function IconTrash({ className }: { className?: string }) {
+  return (
+    <svg
+      className={iconClassName(className)}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M3 6h18M8 6V4h8v2M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+      <path d="M10 11v6M14 11v6" />
+    </svg>
+  );
+}
+
+function IconHammer({ className }: { className?: string }) {
+  return (
+    <svg
+      className={iconClassName(className)}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="m15 12-8.5 8.5a2.12 2.12 0 1 1-3-3L12 9" />
+      <path d="M17.64 15 22 10.64" />
+      <path d="m20 8-1.5-1.5a2.12 2.12 0 0 0-3 0L9 13" />
+    </svg>
+  );
+}
+
+function IconChat({ className }: { className?: string }) {
+  return (
+    <svg
+      className={iconClassName(className)}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+    </svg>
   );
 }
 

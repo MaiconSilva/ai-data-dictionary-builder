@@ -82,7 +82,7 @@ export async function beginDictionaryGeneration(
   }
 }
 
-async function runDictionaryGeneration(databaseId: number): Promise<void> {
+export async function runDictionaryGeneration(databaseId: number): Promise<void> {
   console.log("Dictionary generation — table descriptions");
   const tables = await prepareTableDescriptionGeneration(databaseId);
   if (tables.status === "not_found") {
