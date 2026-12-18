@@ -1,5 +1,7 @@
 # Data Dictionary Builder
 
+![Node.js](https://img.shields.io/badge/Node.js-20+-339933?logo=node.js&logoColor=white) ![TypeScript](https://img.shields.io/badge/TypeScript-5+-3178C6?logo=typescript&logoColor=white) ![React](https://img.shields.io/badge/React-18+-61DAFB?logo=react&logoColor=black) ![MySQL](https://img.shields.io/badge/MySQL-8+-4479A1?logo=mysql&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+
 **An agentic AI system for autonomous database documentation, semantic knowledge extraction, and conversational data exploration using RAG and Text-to-SQL.**
 
 Connect a relational database, generate a business-friendly data dictionary with embeddings, and ask natural-language questions about your schema.
