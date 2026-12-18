@@ -7,9 +7,13 @@
     "frontend"
   ],
   "scripts": {
+    "dev": "concurrently -n backend,frontend -c blue,magenta \"yarn dev:backend\" \"yarn dev:frontend\"",
     "dev:backend": "yarn workspace backend dev",
     "dev:frontend": "yarn workspace frontend dev",
     "build": "yarn workspace backend build && yarn workspace frontend build",
     "start": "yarn workspace backend start"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
   }
 }

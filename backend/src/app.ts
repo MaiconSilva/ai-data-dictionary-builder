@@ -25,6 +25,7 @@ export async function buildApp() {
 
   await app.register(cors, {
     origin: allowedOrigins(),
+    methods: ["GET", "HEAD", "POST", "PATCH", "DELETE"],
   });
 
   app.setErrorHandler((error, _request, reply) => {

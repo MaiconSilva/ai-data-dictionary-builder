@@ -17,6 +17,55 @@ frontend/    React + Vite explorer
   - One or more source schemas to introspect. Use a read-only account (`SELECT` on `information_schema` and `SHOW CREATE TABLE`). Those credentials are entered in the UI.
   - The data dictionary schema (`databases`, `tables`, `table_columns`, `common_columns`). `backend/schema.sql` documents that DDL; the app does not create it.
 
+### Local MySQL (Docker)
+
+For development you can run MySQL in Docker instead of installing it locally. The compose file creates the `data_dictionary` database, user `dict_writer`, and applies `backend/schema.sql` on first start.
+
+```bash
+docker compose up -d
+```
+
+Default credentials (override with `MYSQL_ROOT_PASSWORD` and `MYSQL_PASSWORD` in the shell or a local `.env` next to `docker-compose.yml`):
+
+| Variable | Default |
+|----------|---------|
+| Root password | `root` |
+| Dictionary user | `dict_writer` |
+| Dictionary password | `dict_dev` |
+| Database | `data_dictionary` |
+| Host port | `3306` (`MYSQL_HOST_PORT` to override) |
+
+Point `backend/.env` at the container (use the same host port as in compose):
+
+```env
+DICT_DB_HOST=127.0.0.1
+DICT_DB_PORT=3306
+DICT_DB_USER=dict_writer
+DICT_DB_PASSWORD=dict_dev
+DICT_DB_NAME=data_dictionary
+```
+
+Connect with the MySQL client:
+
+```bash
+mysql -h 127.0.0.1 -P 3306 -u dict_writer -pdict_dev data_dictionary
+```
+
+Or from inside the container:
+
+```bash
+docker compose exec mysql mysql -u dict_writer -pdict_dev data_dictionary
+```
+
+Init scripts run only when the data volume is empty. To reset the database:
+
+```bash
+docker compose down -v
+docker compose up -d
+```
+
+Stop MySQL without removing data: `docker compose down`.
+
 ## Setup
 
 ```bash
@@ -25,12 +74,13 @@ cp frontend/.env.example frontend/.env
 # Edit backend/.env with dictionary credentials, DeepSeek, and ENCRYPTION_KEY.
 # Generate the key with: openssl rand -base64 32
 
-yarn install
+yarn install:all
 ```
 
 ## Run
 
 ```bash
+yarn dev            # backend + frontend (http://localhost:3000 and :5173)
 yarn dev:backend    # http://localhost:3000
 yarn dev:frontend   # http://localhost:5173
 ```

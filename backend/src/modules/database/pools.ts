@@ -1,6 +1,16 @@
 import mysql, { type Pool, type PoolConnection } from "mysql2/promise";
 import { loadDictDbConfig, type DbConfig } from "./config.js";
 
+function isLoopback(host: string): boolean {
+  const normalized = host.trim().toLowerCase().replace(/\.$/, "");
+  return (
+    normalized === "localhost" ||
+    normalized === "127.0.0.1" ||
+    normalized === "::1" ||
+    normalized === "[::1]"
+  );
+}
+
 function createPool(config: DbConfig): Pool {
   return mysql.createPool({
     host: config.host,
@@ -8,6 +18,9 @@ function createPool(config: DbConfig): Pool {
     user: config.user,
     password: config.password,
     database: config.database,
+    // MySQL 8 caching_sha2_password needs the server RSA key when there is
+    // no TLS. Retrieval is limited to loopback dictionary hosts.
+    allowPublicKeyRetrieval: isLoopback(config.host),
     waitForConnections: true,
     connectionLimit: 10,
     enableKeepAlive: true,
